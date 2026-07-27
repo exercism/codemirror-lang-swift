@@ -1,0 +1,79 @@
+# A function may be generic, asynchronous and throwing at once
+
+func load<T: Decodable>(from url: URL) async throws -> T where T: Sendable {
+  try await decode(url)
+}
+
+==>
+
+SourceFile(FunctionDeclaration(func,FunctionName(Identifier),GenericParameters(TypeArgsStart,GenericParameter(TypeDefinition(Identifier),":",TypeName(TypeIdentifier(Identifier))),TypeArgsEnd),ParameterClause("(",Parameter(ParameterName(Identifier),ParameterName(Identifier),":",TypeName(TypeIdentifier(Identifier))),")"),async,throws,Arrow,TypeName(TypeIdentifier(Identifier)),WhereClause(where,TypeName(TypeIdentifier(Identifier)),":",TypeName(TypeIdentifier(Identifier))),Block(BlockBrace,ExpressionStatement(TryExpression(try,Identifier)),ExpressionStatement(CallExpression(Identifier,Arguments("(",Identifier,")"))),"}")))
+
+# A property may be stored, computed or observed
+
+struct Box {
+  let width: Int
+  var area: Int { width * width }
+  var count = 0 {
+    didSet { print(count) }
+  }
+}
+
+==>
+
+SourceFile(StructDeclaration(struct,TypeDefinition(Identifier),MemberBlock(BlockBrace,VariableDeclaration(let,Binding(VariableDefinition(Identifier),TypeAnnotation(":",TypeName(TypeIdentifier(Identifier))))),VariableDeclaration(var,Binding(VariableDefinition(Identifier),TypeAnnotation(":",TypeName(TypeIdentifier(Identifier))),Block(BlockBrace,ExpressionStatement(BinaryExpression(Identifier,InfixOp,Identifier)),"}"))),VariableDeclaration(var,Binding(VariableDefinition(Identifier),AssignOp,TrailingClosureExpression(Number,TrailingClosure(ClosureExpression("{",ExpressionStatement(TrailingClosureExpression(Identifier,TrailingClosure(ClosureExpression("{",ExpressionStatement(CallExpression(Identifier,Arguments("(",Identifier,")"))),"}")))),"}"))))),"}")))
+
+# An enum case carries values or a raw value
+
+enum Token: Int {
+  case number(Int)
+  case comma = 1, dot = 2
+}
+
+==>
+
+SourceFile(EnumDeclaration(enum,TypeDefinition(Identifier),TypeInheritance(":",TypeName(TypeIdentifier(Identifier))),MemberBlock(BlockBrace,EnumCaseDeclaration(case,EnumCase(Identifier,TupleType("(",TypeName(TypeIdentifier(Identifier)),")"))),EnumCaseDeclaration(case,EnumCase(Identifier,AssignOp,Number),",",EnumCase(Identifier,AssignOp,Number)),"}")))
+
+# A protocol names the types it leaves to whoever adopts it
+
+protocol Store {
+  associatedtype Item: Equatable
+  var items: [Item] { get set }
+  func add(_ item: Item)
+}
+
+==>
+
+SourceFile(ProtocolDeclaration(protocol,TypeDefinition(Identifier),MemberBlock(BlockBrace,AssociatedTypeDeclaration(associatedtype,TypeDefinition(Identifier),TypeInheritance(":",TypeName(TypeIdentifier(Identifier)))),VariableDeclaration(var,Binding(VariableDefinition(Identifier),TypeAnnotation(":",ArrayType("[",TypeName(TypeIdentifier(Identifier)),"]")),Block(BlockBrace,ExpressionStatement(Identifier),ExpressionStatement(Identifier),"}"))),FunctionDeclaration(func,FunctionName(Identifier),ParameterClause("(",Parameter(Wildcard(Wildcard),ParameterName(Identifier),":",TypeName(TypeIdentifier(Identifier))),")")),"}")))
+
+# An extension may be conditional
+
+extension Array where Element: Comparable {
+  var sortedCopy: [Element] { sorted() }
+}
+
+==>
+
+SourceFile(ExtensionDeclaration(extension,TypeName(TypeIdentifier(Identifier)),WhereClause(where,TypeName(TypeIdentifier(Identifier)),":",TypeName(TypeIdentifier(Identifier))),MemberBlock(BlockBrace,VariableDeclaration(var,Binding(VariableDefinition(Identifier),TypeAnnotation(":",ArrayType("[",TypeName(TypeIdentifier(Identifier)),"]")),Block(BlockBrace,ExpressionStatement(CallExpression(Identifier,Arguments("(",")"))),"}"))),"}")))
+
+# Attributes and modifiers stand in front of what they modify
+
+@MainActor
+public final class Model: ObservableObject {
+  @Published private(set) var ready = false
+}
+
+==>
+
+SourceFile(ClassDeclaration(Attribute("@",Identifier),Modifier(public),Modifier(final),class,TypeDefinition(Identifier),TypeInheritance(":",TypeName(TypeIdentifier(Identifier))),MemberBlock(BlockBrace,VariableDeclaration(Attribute("@",Identifier),Modifier(private,"(",set,")"),var,Binding(VariableDefinition(Identifier),AssignOp,Boolean(Boolean))),"}")))
+
+# An operator is declared before it is defined
+
+infix operator <=>: ComparisonPrecedence
+
+func <=> (lhs: Int, rhs: Int) -> Bool {
+  lhs == rhs
+}
+
+==>
+
+SourceFile(ExpressionStatement(Identifier),OperatorDeclaration(operator,InfixOp,":",Identifier),FunctionDeclaration(func,FunctionName(InfixOp),ParameterClause("(",Parameter(ParameterName(Identifier),":",TypeName(TypeIdentifier(Identifier))),",",Parameter(ParameterName(Identifier),":",TypeName(TypeIdentifier(Identifier))),")"),Arrow,TypeName(TypeIdentifier(Identifier)),Block(BlockBrace,ExpressionStatement(BinaryExpression(Identifier,InfixOp,Identifier)),"}")))

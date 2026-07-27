@@ -1,0 +1,66 @@
+# A brace after a condition opens the body, not a closure
+
+if let name = user.name {
+  print(name)
+}
+
+==>
+
+SourceFile(IfStatement(if,BindingPattern(let,BinaryExpression(Identifier,AssignOp,MemberExpression(Identifier,".",PropertyName(Identifier)))),Block(BlockBrace,ExpressionStatement(CallExpression(Identifier,Arguments("(",Identifier,")"))),"}")))
+
+# A guard leaves by its else
+
+guard let first = xs.first else { return }
+
+==>
+
+SourceFile(GuardStatement(guard,BindingPattern(let,BinaryExpression(Identifier,AssignOp,MemberExpression(Identifier,".",PropertyName(Identifier)))),else,Block(BlockBrace,ReturnStatement(return),"}")))
+
+# A switch matches patterns and may put a condition on one
+
+switch value {
+case .some(let n) where n > 0:
+  print(n)
+case .none:
+  break
+default:
+  return
+}
+
+==>
+
+SourceFile(SwitchStatement(switch,Identifier,BlockBrace,SwitchCase(case,CallExpression(ImplicitMember(".",PropertyName(Identifier)),Arguments("(",BindingPattern(let,Identifier),")")),where,BinaryExpression(Identifier,InfixOp,Number),":",ExpressionStatement(CallExpression(Identifier,Arguments("(",Identifier,")")))),SwitchCase(case,ImplicitMember(".",PropertyName(Identifier)),":",BreakStatement(break)),SwitchCase(default,":",ReturnStatement(return)),"}"))
+
+# A loop binds each element in turn
+
+for (index, item) in items.enumerated() where index > 0 {
+  print(item)
+}
+
+==>
+
+SourceFile(ForStatement(for,TupleExpression("(",Identifier,",",Identifier,")"),in,CallExpression(MemberExpression(Identifier,".",PropertyName(Identifier)),Arguments("(",")")),where,BinaryExpression(Identifier,InfixOp,Number),Block(BlockBrace,ExpressionStatement(CallExpression(Identifier,Arguments("(",Identifier,")"))),"}")))
+
+# A throwing call is caught by the do that made it
+
+do {
+  try save()
+} catch let error {
+  print(error)
+}
+
+==>
+
+SourceFile(DoStatement(do,Block(BlockBrace,ExpressionStatement(TryExpression(try,CallExpression(Identifier,Arguments("(",")")))),"}"),CatchClause(catch,BindingPattern(let,Identifier),Block(BlockBrace,ExpressionStatement(CallExpression(Identifier,Arguments("(",Identifier,")"))),"}"))))
+
+# Conditional compilation wraps whole statements
+
+#if os(macOS)
+let platform = "mac"
+#else
+let platform = "other"
+#endif
+
+==>
+
+SourceFile(CompilerControl("#if",CompilerCondition,VariableDeclaration(let,Binding(VariableDefinition(Identifier),AssignOp,String(StringStart,StringContent,StringEnd))),"#else",VariableDeclaration(let,Binding(VariableDefinition(Identifier),AssignOp,String(StringStart,StringContent,StringEnd))),"#endif"))

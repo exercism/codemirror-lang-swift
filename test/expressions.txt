@@ -1,0 +1,82 @@
+# A string carries an expression inside it
+
+let greeting = "Hello, \(name)!"
+
+==>
+
+SourceFile(VariableDeclaration(let,Binding(VariableDefinition(Identifier),AssignOp,String(StringStart,StringContent,Interpolation(InterpolationStart,Identifier,")"),StringContent,StringEnd))))
+
+# Spacing decides whether an operator is infix or prefix
+
+let a = x - 1
+let b = f(-1)
+
+==>
+
+SourceFile(VariableDeclaration(let,Binding(VariableDefinition(Identifier),AssignOp,BinaryExpression(Identifier,InfixOp,Number))),VariableDeclaration(let,Binding(VariableDefinition(Identifier),AssignOp,CallExpression(Identifier,Arguments("(",PrefixExpression(PrefixOp,Number),")")))))
+
+# A bang and a question mark bind to what stands in front of them
+
+let n = maybe!.count
+let m = maybe?.count
+
+==>
+
+SourceFile(VariableDeclaration(let,Binding(VariableDefinition(Identifier),AssignOp,MemberExpression(PostfixExpression(Identifier,PostfixBang),".",PropertyName(Identifier)))),VariableDeclaration(let,Binding(VariableDefinition(Identifier),AssignOp,MemberExpression(PostfixExpression(Identifier,PostfixQuestion),".",PropertyName(Identifier)))))
+
+# A ternary is not an optional
+
+let pick = ready ? first : second
+
+==>
+
+SourceFile(VariableDeclaration(let,Binding(VariableDefinition(Identifier),AssignOp,TernaryExpression(Identifier,TernaryQuestion,Identifier,":",Identifier))))
+
+# A call whose last argument is a closure may drop the parentheses
+
+let doubled = xs.map { $0 * 2 }
+
+==>
+
+SourceFile(VariableDeclaration(let,Binding(VariableDefinition(Identifier),AssignOp,TrailingClosureExpression(MemberExpression(Identifier,".",PropertyName(Identifier)),TrailingClosure(ClosureExpression("{",ExpressionStatement(BinaryExpression(ImplicitParameter,InfixOp,Number)),"}"))))))
+
+# A closure says what it takes before it says what it does
+
+let add = { (x: Int, y: Int) -> Int in x + y }
+
+==>
+
+SourceFile(VariableDeclaration(let,Binding(VariableDefinition(Identifier),AssignOp,ClosureExpression(ClosureBrace,ClosureSignature("(",Parameter(ParameterName(Identifier),":",TypeName(TypeIdentifier(Identifier))),",",Parameter(ParameterName(Identifier),":",TypeName(TypeIdentifier(Identifier))),")",Arrow,TypeName(TypeIdentifier(Identifier)),in),ExpressionStatement(BinaryExpression(Identifier,InfixOp,Identifier)),"}"))))
+
+# Generic arguments in an expression are told from a comparison by what follows them
+
+let empty = Array<Int>()
+let smaller = a < b
+
+==>
+
+SourceFile(VariableDeclaration(let,Binding(VariableDefinition(Identifier),AssignOp,CallExpression(GenericExpression(Identifier,GenericArguments(TypeArgsStart,TypeName(TypeIdentifier(Identifier)),TypeArgsEnd)),Arguments("(",")")))),VariableDeclaration(let,Binding(VariableDefinition(Identifier),AssignOp,BinaryExpression(Identifier,InfixOp,Identifier))))
+
+# A range is an operator like any other
+
+let some = numbers[0..<count]
+
+==>
+
+SourceFile(VariableDeclaration(let,Binding(VariableDefinition(Identifier),AssignOp,SubscriptExpression(Identifier,"[",BinaryExpression(Number,RangeOp,Identifier),"]"))))
+
+# A key path names a property without reading it
+
+let names = people.map(\Person.name)
+
+==>
+
+SourceFile(VariableDeclaration(let,Binding(VariableDefinition(Identifier),AssignOp,CallExpression(MemberExpression(Identifier,".",PropertyName(Identifier)),Arguments("(",KeyPathExpression("\\",TypeIdentifier(Identifier),".",PropertyName(Identifier)),")")))))
+
+# A raw string escapes nothing
+
+let digits = #"\d+"#
+
+==>
+
+SourceFile(VariableDeclaration(let,Binding(VariableDefinition(Identifier),AssignOp,ExtendedString)))

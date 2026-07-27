@@ -1,0 +1,683 @@
+// Swift grammar for the Lezer parser system.
+//
+// Written against Swift 5.9, which is the language as people write it today:
+// async/await, actors, opaque and existential types, macros, parameter packs.
+//
+// Four things about Swift cannot be written down as a grammar, and they are the
+// only places this file leaves the page and asks tokens.ts for help.
+//
+// **Whitespace decides what an operator is.** Swift's operator set is open, so
+// `a - b`, `a -b` and `a-b` cannot be told apart by spelling. The language
+// settles it by spacing: an operator with space on both sides or neither is
+// infix, one with space only in front is prefix, and one with space only behind
+// is postfix. That single rule is what separates `x!` from `!x` and `a ?? b`
+// from `x?.y`, so it is the first thing tokens.ts does.
+//
+// **An angle bracket is two different things.** `Array<Int>` is a generic
+// argument list and `a < b` is a comparison. Where a type is expected the
+// parser knows, and where an expression is expected the tokenizer looks ahead
+// for a closing bracket followed by something only a generic call can be
+// followed by. See `genericAhead` in tokens.ts.
+//
+// **Block comments nest.** `/* /* */ */` is one comment in Swift and two in
+// most other languages, which a regular token cannot count.
+//
+// **A string holds code.** `"total: \(a + b)"` is a string with an expression
+// inside it, and the expression may hold another string. The tokenizer cuts the
+// string into pieces and the grammar parses what is between them.
+//
+// Two decisions about the tree are worth saying out loud.
+//
+// Patterns are parsed as expressions. `case .some(let x)` and `if case let .a(n) = v`
+// hold binding forms that only appear in patterns, and rather than carry a second
+// expression grammar for them, `let x` and `is Int` are accepted as expressions and
+// the tree says BindingPattern where a pattern was written. Highlighting is right and
+// the tree is one node shallower than the language reference would draw it.
+//
+// Operator precedence is flat. Swift lets anybody declare an operator and give
+// it a precedence group at run time, so no fixed table here could be right.
+// Infix operators are one left-associative level, which is wrong about
+// `a + b * c` and right about every operator this grammar has never heard of.
+// A highlighter reads tokens rather than shapes, and a wrong shape colours the
+// same as a right one.
+
+@precedence {
+  typeArgs,
+  typeMember @left,
+  typeOptional,
+  typePrefix,
+  typeComposition @left,
+  typeFunction @right,
+
+  keyPath,
+  member @left,
+  call,
+  postfix,
+  prefix,
+  cast @left,
+  binary @left,
+  ternary @right,
+  assign @right,
+  trailing,
+  block,
+  else @right,
+  statement
+}
+
+@top SourceFile { statement* }
+
+@skip { whitespace | LineComment | BlockComment | DocComment }
+
+// ── Statements ────────────────────────────────────────────────────────────────
+
+statement {
+  declaration |
+  IfStatement |
+  GuardStatement |
+  WhileStatement |
+  RepeatStatement |
+  ForStatement |
+  SwitchStatement |
+  DoStatement |
+  DeferStatement |
+  ReturnStatement |
+  ThrowStatement |
+  BreakStatement |
+  ContinueStatement |
+  FallthroughStatement |
+  LabeledStatement |
+  CompilerControl |
+  ExpressionStatement |
+  ";"
+}
+
+ExpressionStatement { expression }
+
+Block { BlockBrace statement* "}" }
+
+IfStatement {
+  kw<"if"> conditions ~trailing !block Block (kw<"else"> !else (IfStatement | Block))?
+}
+
+GuardStatement { kw<"guard"> conditions ~trailing !block kw<"else"> Block }
+
+WhileStatement { kw<"while"> conditions ~trailing !block Block }
+
+RepeatStatement { kw<"repeat"> Block kw<"while"> expression }
+
+ForStatement {
+  kw<"for"> kw<"case">? patternExpression TypeAnnotation? kw<"in"> expression
+  (kw<"where"> expression)? ~trailing !block Block
+}
+
+SwitchStatement { kw<"switch"> expression ~trailing BlockBrace SwitchCase* "}" }
+
+SwitchCase {
+  (kw<"case"> caseItem ("," caseItem)* | kw<"default">) ":" statement*
+}
+
+caseItem { patternExpression (kw<"where"> expression)? }
+
+DoStatement { kw<"do"> Block CatchClause* }
+
+CatchClause { kw<"catch"> (caseItem ("," caseItem)*)? !block Block }
+
+DeferStatement { kw<"defer"> Block }
+
+ReturnStatement { kw<"return"> (!statement expression)? }
+
+ThrowStatement { kw<"throw"> expression }
+
+BreakStatement { kw<"break"> (!statement Label)? }
+
+ContinueStatement { kw<"continue"> (!statement Label)? }
+
+FallthroughStatement { kw<"fallthrough"> }
+
+LabeledStatement {
+  Label ":" (ForStatement | WhileStatement | RepeatStatement | IfStatement | SwitchStatement | DoStatement)
+}
+
+Label { Identifier }
+
+// A condition list is what `if`, `guard` and `while` take: expressions,
+// optional bindings (which are expressions here, see the note at the top) and
+// availability checks.
+conditions { condition ("," condition)* }
+
+condition { AvailabilityCondition | patternExpression (kw<"where"> expression)? }
+
+AvailabilityCondition {
+  (directive<"#available"> | directive<"#unavailable">) TokenList
+}
+
+// ── Conditional compilation ───────────────────────────────────────────────────
+
+// `#if` may wrap anything, but what it wraps in practice is whole statements,
+// so that is what it takes here. Its condition is not an ordinary expression:
+// `#if swift(>=5.5)` puts an operator where a value belongs, so the condition
+// is read as a run of tokens rather than parsed.
+CompilerControl {
+  directive<"#if"> CompilerCondition statement*
+  (directive<"#elseif"> CompilerCondition statement*)*
+  (directive<"#else"> statement*)?
+  directive<"#endif">
+}
+
+// ── Declarations ──────────────────────────────────────────────────────────────
+
+declaration {
+  ImportDeclaration |
+  VariableDeclaration |
+  TypealiasDeclaration |
+  AssociatedTypeDeclaration |
+  FunctionDeclaration |
+  InitializerDeclaration |
+  DeinitializerDeclaration |
+  SubscriptDeclaration |
+  ClassDeclaration |
+  StructDeclaration |
+  ActorDeclaration |
+  EnumDeclaration |
+  ProtocolDeclaration |
+  ExtensionDeclaration |
+  OperatorDeclaration |
+  PrecedenceGroupDeclaration |
+  MacroDeclaration
+}
+
+// Attributes and modifiers stand in front of every declaration there is, so
+// they are factored out rather than repeated fourteen times.
+head { (Attribute | Modifier)* }
+
+Attribute { "@" attributeName (!member "." attributeName)* TokenList? }
+
+TypeAttribute { "@" attributeName }
+
+attributeName { Identifier | kw<"class"> | kw<"in"> | ckw<"escaping"> | ckw<"autoclosure"> }
+
+Modifier {
+  (kw<"public"> | kw<"private"> | kw<"fileprivate"> | kw<"internal"> | ckw<"open"> | ckw<"package">)
+    ("(" ckw<"set"> ")")? |
+  ckw<"unowned"> ("(" Identifier ")")? |
+  kw<"static"> | ckw<"final"> | ckw<"lazy"> | ckw<"weak"> |
+  ckw<"override"> | ckw<"required"> | ckw<"convenience"> | ckw<"mutating"> |
+  ckw<"nonmutating"> | ckw<"dynamic"> | ckw<"indirect"> | ckw<"optional"> |
+  ckw<"infix"> | ckw<"prefix"> | ckw<"postfix"> | ckw<"async"> |
+  ckw<"nonisolated"> | ckw<"isolated"> | ckw<"borrowing"> | ckw<"consuming"> |
+  ckw<"distributed">
+}
+
+ImportDeclaration { head kw<"import"> importKind? importPath }
+
+importKind {
+  ckw<"typealias"> | kw<"struct"> | kw<"class"> | kw<"enum"> | kw<"protocol"> |
+  kw<"let"> | kw<"var"> | kw<"func">
+}
+
+importPath { importComponent (!member "." importComponent)* }
+
+importComponent { Identifier | InfixOp | PrefixOp | PostfixOp }
+
+VariableDeclaration { head kw<"class">? (kw<"var"> | kw<"let">) Binding ("," Binding)* }
+
+Binding { bindingTarget TypeAnnotation? bindingTail? }
+
+bindingTail { AssignOp expression | !block propertyBody }
+
+// A property's body is either a list of accessors or, when it is a computed
+// property with nothing to say beyond its value, a plain block.
+propertyBody { !block AccessorBlock | !block Block }
+
+bindingTarget { VariableDefinition | Wildcard | TupleExpression }
+
+VariableDefinition { Identifier }
+
+TypeAnnotation { ":" TypeAttribute* kw<"inout">? type }
+
+TypealiasDeclaration {
+  head ckw<"typealias"> TypeDefinition GenericParameters? AssignOp type
+}
+
+AssociatedTypeDeclaration {
+  head ckw<"associatedtype"> TypeDefinition (!statement TypeInheritance)?
+  (!statement AssignOp type)? (!statement WhereClause)?
+}
+
+FunctionDeclaration {
+  head kw<"class">? kw<"func"> FunctionName GenericParameters? ParameterClause (!statement ParameterClause)*
+  effects (!statement Arrow TypeAttribute* type)? (!statement WhereClause)? (!block Block)?
+}
+
+FunctionName { Identifier | keywordName | InfixOp | PrefixOp | PostfixOp | AssignOp | RangeOp | TernaryQuestion | PostfixQuestion | PostfixBang }
+
+InitializerDeclaration {
+  head kw<"class">? kw<"init"> (PostfixQuestion | PostfixBang)? GenericParameters? ParameterClause
+  effects (!statement WhereClause)? (!block Block)?
+}
+
+DeinitializerDeclaration { head ckw<"deinit"> Block }
+
+SubscriptDeclaration {
+  head kw<"class">? kw<"subscript"> GenericParameters? ParameterClause (!statement Arrow type)?
+  (!block propertyBody)?
+}
+
+effects { (!statement ckw<"async">)? (!statement (kw<"throws"> | kw<"rethrows">))? }
+
+ParameterClause { "(" (Parameter ("," Parameter)*)? ")" }
+
+Parameter { Attribute* parameterNames parameterType? defaultValue? }
+
+parameterNames { (kw<"var"> | kw<"let"> | kw<"inout">)? (ParameterName | Wildcard) (ParameterName | Wildcard)? }
+
+parameterType { ":" TypeAttribute* parameterOwnership* kw<"inout">? type Ellipsis? }
+
+parameterOwnership { ckw<"borrowing"> | ckw<"consuming"> | ckw<"isolated"> }
+
+defaultValue { AssignOp expression }
+
+ParameterName { Identifier | contextualWord | MacroName | keywordName }
+
+Ellipsis { RangeOp }
+
+ClassDeclaration { head kw<"class"> TypeDefinition GenericParameters? TypeInheritance? WhereClause? MemberBlock }
+
+StructDeclaration { head kw<"struct"> TypeDefinition GenericParameters? TypeInheritance? WhereClause? MemberBlock }
+
+ActorDeclaration { head ckw<"actor"> TypeDefinition GenericParameters? TypeInheritance? WhereClause? MemberBlock }
+
+EnumDeclaration { head kw<"enum"> TypeDefinition GenericParameters? TypeInheritance? WhereClause? MemberBlock }
+
+ProtocolDeclaration { head kw<"protocol"> TypeDefinition PrimaryAssociatedTypes? TypeInheritance? WhereClause? MemberBlock }
+
+PrimaryAssociatedTypes { TypeArgsStart Identifier ("," Identifier)* TypeArgsEnd }
+
+ExtensionDeclaration { head kw<"extension"> type TypeInheritance? WhereClause? MemberBlock }
+
+TypeDefinition { Identifier }
+
+MemberBlock { BlockBrace (EnumCaseDeclaration | statement)* "}" }
+
+EnumCaseDeclaration { head kw<"case"> EnumCase ("," EnumCase)* }
+
+EnumCase { Identifier (!statement (TupleType | AssignOp expression))? }
+
+OperatorDeclaration {
+  head kw<"operator"> operatorToken (":" Identifier)?
+}
+
+operatorToken { InfixOp | PrefixOp | PostfixOp | AssignOp | RangeOp | TernaryQuestion | PostfixQuestion | PostfixBang }
+
+PrecedenceGroupDeclaration {
+  head kw<"precedencegroup"> Identifier BlockBrace precedenceAttribute* "}"
+}
+
+precedenceAttribute {
+  (ckw<"higherThan"> | ckw<"lowerThan"> | ckw<"associativity"> | ckw<"assignment">) ":"
+  (Identifier | Boolean) ("," Identifier)*
+}
+
+MacroDeclaration {
+  head ckw<"macro"> Identifier GenericParameters? ParameterClause (!statement Arrow type)?
+  (!statement AssignOp expression)? (!statement WhereClause)?
+}
+
+// ── Accessors ─────────────────────────────────────────────────────────────────
+
+// `{ get set }` in a protocol, `{ get { ... } set { ... } }` on a property, and
+// `{ willSet { ... } }` on an observer. A computed property whose body is one
+// expression writes no accessor at all, and that case is a plain Block.
+AccessorBlock { BlockBrace Accessor+ "}" }
+
+Accessor { head accessorName accessorParameter? Block? }
+
+accessorName {
+  ckw<"get"> | ckw<"set"> | ckw<"willSet"> | ckw<"didSet"> | ckw<"_read"> | ckw<"_modify"> |
+  ckw<"unsafeAddress"> | ckw<"unsafeMutableAddress">
+}
+
+accessorParameter { "(" Identifier ")" }
+
+// ── Types ─────────────────────────────────────────────────────────────────────
+
+type {
+  TypeName |
+  OptionalType |
+  UnwrappedType |
+  ArrayType |
+  DictionaryType |
+  TupleType |
+  FunctionType |
+  OpaqueType |
+  ExistentialType |
+  CompositionType |
+  PackExpansionType |
+  AnyType |
+  PlaceholderType
+}
+
+TypeName {
+  TypeIdentifier (!typeArgs GenericArguments)? |
+  TypeName !typeMember "." TypeIdentifier (!typeArgs GenericArguments)?
+}
+
+TypeIdentifier { Identifier | kw<"Self"> }
+
+AnyType { kw<"Any"> }
+
+PlaceholderType { Wildcard }
+
+OptionalType { type !typeOptional PostfixQuestion }
+
+UnwrappedType { type !typeOptional PostfixBang }
+
+ArrayType { "[" type "]" }
+
+DictionaryType { "[" type ":" type "]" }
+
+TupleType { "(" (tupleTypeElement ("," tupleTypeElement)*)? ")" }
+
+tupleTypeElement { TypeAttribute* ((ParameterName | Wildcard) ":")? kw<"inout">? type Ellipsis? }
+
+FunctionType { type !typeFunction ckw<"async">? kw<"throws">? Arrow type }
+
+OpaqueType { ckw<"some"> !typePrefix type }
+
+ExistentialType { ckw<"any"> !typePrefix type }
+
+CompositionType { type !typeComposition TypeAnd type }
+
+PackExpansionType { ckw<"each"> !typePrefix type }
+
+SuppressedType { PrefixOp !typePrefix type }
+
+GenericArguments { TypeArgsStart !typeArgs (type ("," type)*)? TypeArgsEnd }
+
+GenericParameters {
+  TypeArgsStart GenericParameter ("," GenericParameter)* WhereClause? TypeArgsEnd
+}
+
+GenericParameter { Attribute* (ckw<"each"> | kw<"let">)? TypeDefinition (":" type)? }
+
+TypeInheritance { ":" inheritedType ("," inheritedType)* }
+
+inheritedType { type | kw<"class"> | SuppressedType }
+
+WhereClause { kw<"where"> requirement ("," requirement)* }
+
+requirement { type ((":" | AssignOp | InfixOp) type)? }
+
+// ── Expressions ───────────────────────────────────────────────────────────────
+
+expression {
+  Identifier |
+  ImplicitParameter |
+  Number |
+  String |
+  MultilineString |
+  ExtendedString |
+  Boolean |
+  NilLiteral |
+  SelfExpression |
+  SuperExpression |
+  Wildcard |
+  ArrayExpression |
+  DictionaryExpression |
+  TupleExpression |
+  ClosureExpression |
+  MemberExpression |
+  ImplicitMember |
+  CallExpression |
+  GenericExpression |
+  TrailingClosureExpression |
+  SubscriptExpression |
+  PrefixExpression |
+  PostfixExpression |
+  BinaryExpression |
+  TernaryExpression |
+  CastExpression |
+  TypeTestExpression |
+  TryExpression |
+  AwaitExpression |
+  KeyPathExpression |
+  MacroExpansion
+}
+
+// `let`, `var` and `is` write a pattern rather than a value, and a pattern
+// stands in four places: a condition, a case, an argument (`case .some(let x)`)
+// and the head of a `for`.
+patternExpression { BindingPattern | expression }
+
+SelfExpression { kw<"self"> | kw<"Self"> }
+
+SuperExpression { kw<"super"> }
+
+NilLiteral { kw<"nil"> }
+
+Boolean { @specialize[@name=Boolean]<identifier, "true" | "false"> }
+
+ArrayExpression { "[" (arrayElement ("," arrayElement)*)? ","? "]" }
+
+arrayElement { expression }
+
+DictionaryExpression { "[" (":" | dictEntry ("," dictEntry)* ","?) "]" }
+
+dictEntry { expression ":" expression }
+
+TupleExpression { "(" (argument ("," argument)*)? ")" }
+
+argument { (ArgumentLabel ":")? (patternExpression | OperatorReference) | ArgumentLabel ":" }
+
+OperatorReference { InfixOp | RangeOp }
+
+ArgumentLabel { Identifier | contextualWord | keywordName | kw<"self"> | Wildcard }
+
+MemberExpression { expression !member "." memberName }
+
+memberName {
+  PropertyName | Number | kw<"self"> | kw<"init"> | kw<"subscript"> | contextualWord |
+  keywordName | InfixOp | PrefixOp | PostfixOp
+}
+
+PropertyName { Identifier }
+
+ImplicitMember { "." memberName }
+
+CallExpression { expression !call Arguments TrailingClosure* }
+
+GenericExpression { expression !call GenericArguments }
+
+TrailingClosureExpression { expression ~trailing !trailing TrailingClosure+ }
+
+Arguments { "(" (argument ("," argument)*)? ")" }
+
+TrailingClosure { ClosureExpression }
+
+SubscriptExpression { expression !call "[" (argument ("," argument)*)? "]" }
+
+PrefixExpression { (PrefixOp | RangeOp | AmpPrefix) !prefix expression }
+
+PostfixExpression { expression !postfix (PostfixOp | PostfixBang | PostfixQuestion | RangeOp) }
+
+BinaryExpression { expression !binary (InfixOp | AssignOp | RangeOp) expression }
+
+TernaryExpression { expression !ternary TernaryQuestion expression ":" expression }
+
+CastExpression { expression !cast kw<"as"> (PostfixQuestion | PostfixBang)? type }
+
+TypeTestExpression { expression? !cast kw<"is"> type }
+
+TryExpression { kw<"try"> (PostfixQuestion | PostfixBang)? expression }
+
+AwaitExpression { ckw<"await"> expression }
+
+BindingPattern { (kw<"let"> | kw<"var">) expression }
+
+KeyPathExpression { "\\" TypeIdentifier? keyPathComponent+ }
+
+keyPathComponent { !keyPath "." memberName }
+
+MacroExpansion { MacroName }
+
+// A closure signature is `[weak self] (x: Int) -> Int in`, and every part of it
+// is optional except the `in`. Written as one rule the parser cannot tell a
+// signature from the first statement of the body until it reaches the `in`, so
+// the two readings are marked ambiguous and the one that finds an `in` wins.
+ClosureExpression {
+  ClosureBrace ClosureSignature statement* "}" |
+  "{" statement* "}"
+}
+
+ClosureSignature {
+  CaptureList? closureParameters? effects (Arrow type)? kw<"in">
+}
+
+CaptureList { "[" (CaptureItem ("," CaptureItem)*)? "]" }
+
+CaptureItem { (ckw<"weak"> | ckw<"unowned">)? expression }
+
+closureParameters {
+  "(" (Parameter ("," Parameter)*)? ")" |
+  ClosureParameter ("," ClosureParameter)*
+}
+
+ClosureParameter { Identifier | Wildcard }
+
+// ── Tokens ────────────────────────────────────────────────────────────────────
+
+// A parenthesised run of tokens, nested, with nothing said about what it means.
+// Attributes and availability checks both hold things that are not expressions
+// (`@available(*, deprecated, message: "gone")`, `#available(iOS 15, *)`), and
+// reading them as tokens colours them without pretending to understand them.
+TokenList {
+  "(" (TokenList | Identifier | Number | String | Boolean | contextualWord | InfixOp |
+       PrefixOp | PostfixOp | AssignOp | RangeOp | TernaryQuestion | PostfixQuestion |
+       PostfixBang | Arrow | ":" | "," | "." | "[" | "]" | "@" | Wildcard |
+       kw<"in"> | kw<"where"> | kw<"is"> | kw<"as"> | kw<"self"> | kw<"class"> |
+       kw<"struct"> | kw<"enum"> | kw<"protocol"> | kw<"func"> | kw<"let"> | kw<"var">)* ")"
+}
+
+@skip {} {
+  String { StringStart (StringContent | Escape | Interpolation)* StringEnd }
+  MultilineString {
+    MultilineStringStart (MultilineStringContent | Escape | Interpolation)* MultilineStringEnd
+  }
+}
+
+Interpolation { InterpolationStart (argument ("," argument)*)? ")" }
+
+kw<term> { @specialize[@name={term}]<identifier, term> }
+
+ckw<term> { @extend[@name={term}]<identifier, term> }
+
+directive<term> { @specialize[@name={term}]<MacroName, term> }
+
+// Words Swift only treats as keywords in one place, gathered so that anywhere
+// an ordinary name is wanted they are still ordinary names. `get`, `set`, `some`
+// and `actor` are all legal variable names and real code uses them.
+contextualWord {
+  ckw<"get"> | ckw<"set"> | ckw<"willSet"> | ckw<"didSet"> | ckw<"some"> | ckw<"any"> |
+  ckw<"await"> | ckw<"async"> | ckw<"actor"> | ckw<"each"> | ckw<"open"> | ckw<"final"> |
+  ckw<"lazy"> | ckw<"weak"> | ckw<"unowned"> | ckw<"override"> | ckw<"required"> |
+  ckw<"convenience"> | ckw<"mutating"> | ckw<"nonmutating"> | ckw<"dynamic"> |
+  ckw<"indirect"> | ckw<"optional"> | ckw<"infix"> | ckw<"prefix"> | ckw<"postfix"> |
+  ckw<"typealias"> | ckw<"associatedtype"> | ckw<"macro"> | ckw<"deinit"> | ckw<"package"> |
+  ckw<"nonisolated"> | ckw<"isolated"> | ckw<"borrowing"> | ckw<"consuming"> |
+  ckw<"distributed"> | ckw<"Type"> | ckw<"Protocol"> | ckw<"dynamicType"> |
+  ckw<"higherThan"> | ckw<"lowerThan"> | ckw<"associativity"> | ckw<"assignment"> |
+  ckw<"escaping"> | ckw<"autoclosure"> | ckw<"_read"> | ckw<"_modify"> |
+  ckw<"unsafeAddress"> | ckw<"unsafeMutableAddress">
+}
+
+keywordName {
+  kw<"switch"> | kw<"case"> | kw<"default"> | kw<"for"> | kw<"in"> | kw<"where"> |
+  kw<"if"> | kw<"else"> | kw<"do"> | kw<"repeat"> | kw<"while"> | kw<"return"> |
+  kw<"is"> | kw<"as"> | kw<"try"> | kw<"guard"> | kw<"func"> | kw<"operator"> |
+  kw<"protocol"> | kw<"enum"> | kw<"struct"> | kw<"import"> | kw<"static">
+}
+
+Wildcard { @specialize[@name=Wildcard]<identifier, "_"> }
+
+Identifier { identifier }
+
+@external tokens comments from "./tokens" { LineComment, BlockComment, DocComment }
+
+@external tokens strings from "./tokens" {
+  StringStart,
+  StringContent,
+  StringEnd,
+  MultilineStringStart,
+  MultilineStringContent,
+  MultilineStringEnd,
+  InterpolationStart,
+  Escape,
+  ExtendedString
+}
+
+@external tokens braces from "./tokens" { ClosureBrace, BlockBrace }
+
+@external tokens compilerConditions from "./tokens" { CompilerCondition }
+
+@external tokens operators from "./tokens" {
+  InfixOp,
+  PrefixOp,
+  PostfixOp,
+  AssignOp,
+  Arrow,
+  RangeOp,
+  TernaryQuestion,
+  PostfixQuestion,
+  PostfixBang,
+  AmpPrefix,
+  TypeAnd,
+  TypeArgsStart,
+  TypeArgsEnd
+}
+
+@tokens {
+  whitespace { $[ \t\r\n   ] }
+
+  identifier { identifierStart identifierChar* | "`" ![`\n]+ "`" }
+
+  identifierStart {
+    $[a-zA-Z_$] |
+    $[\u{a8}\u{aa}\u{ad}\u{af}] | $[\u{b2}-\u{b5}] | $[\u{b7}-\u{ba}] |
+    $[\u{bc}-\u{be}] | $[\u{c0}-\u{d6}] | $[\u{d8}-\u{f6}] | $[\u{f8}-\u{ff}] |
+    $[\u{100}-\u{2ff}] | $[\u{370}-\u{167f}] | $[\u{1681}-\u{180d}] |
+    $[\u{180f}-\u{1dbf}] | $[\u{1e00}-\u{1fff}] | $[\u{200b}-\u{200d}] |
+    $[\u{202a}-\u{202e}] | $[\u{203f}-\u{2040}] | $[\u{2054}] |
+    $[\u{2060}-\u{206f}] | $[\u{2070}-\u{20cf}] | $[\u{2100}-\u{218f}] |
+    $[\u{2460}-\u{24ff}] | $[\u{2776}-\u{2793}] | $[\u{2c00}-\u{2dff}] |
+    $[\u{2e80}-\u{2fff}] | $[\u{3004}-\u{3007}] | $[\u{3021}-\u{302f}] |
+    $[\u{3031}-\u{d7ff}] | $[\u{f900}-\u{fd3d}] | $[\u{fd40}-\u{fdcf}] |
+    $[\u{fdf0}-\u{fe1f}] | $[\u{fe30}-\u{fe44}] | $[\u{fe47}-\u{fffd}] |
+    $[\u{10000}-\u{effff}]
+  }
+
+  identifierChar { identifierStart | $[0-9] }
+
+  ImplicitParameter { "$" $[0-9]+ }
+
+  MacroName { "#" $[a-zA-Z_] identifierChar* }
+
+  Number {
+    "0x" hexDigits ("." hexDigits)? ($[pP] $[+\-]? decimalDigits)? |
+    "0b" $[01] $[01_]* |
+    "0o" $[0-7] $[0-7_]* |
+    decimalDigits ("." decimalDigits)? ($[eE] $[+\-]? decimalDigits)?
+  }
+
+  decimalDigits { $[0-9] $[0-9_]* }
+
+  hexDigits { $[0-9a-fA-F] $[0-9a-fA-F_]* }
+
+  "\\"
+
+  "(" ")" "[" "]" "{" "}" "," ":" ";" "." "@"
+
+  @precedence { Number, "." }
+  @precedence { ImplicitParameter, identifier }
+}
+
+@detectDelim
