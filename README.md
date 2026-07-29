@@ -12,6 +12,9 @@ so nothing above it can fold a function, indent a switch or ask what the word
 under the cursor is. No Lezer grammar for Swift existed anywhere before this
 one.
 
+Written in part for [CodinCod](https://codincod.com/), a competitive coding
+platform, where it colours the editor people solve puzzles in.
+
 This code is released under an
 [MIT license](https://codeberg.org/reeven/codemirror-lang-swift/src/branch/master/LICENSE).
 
