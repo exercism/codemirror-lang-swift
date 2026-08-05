@@ -48,7 +48,7 @@ The Swift 1 and 2 spellings a decade of published code still carries are in
 too: `inout` in front of a parameter name, `var` parameters, curried functions,
 and constraints written inside the angle brackets.
 
-Measured against 724 Swift files from Rosetta Code, 94.34% parse with no error
+Measured against 725 Swift files from Rosetta Code, 94.34% parse with no error
 node. Most of the rest is the C-style `for` loop that Swift 3 removed, and a
 handful of files that are C rather than Swift.
 
