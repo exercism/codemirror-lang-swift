@@ -40,21 +40,35 @@ const view = new EditorView({
 
 ## Coverage
 
-Swift 5.9. Async and await, actors, structured concurrency, opaque and
+Swift 6.2. Async and await, actors, structured concurrency, opaque and
 existential types (`some` and `any`), property wrappers, result builders,
 macros, parameter packs, pattern matching, generics with where clauses, key
-paths, multi-line and raw strings, operator and precedence group declarations.
+paths, multi-line and raw strings, operator and precedence group declarations,
+typed throws, suppressed conformances (`~Copyable`), `if` and `switch` as
+expressions, more than one trailing closure on a call, and the trailing comma
+6.1 allows behind the last item of a list.
+
 The Swift 1 and 2 spellings a decade of published code still carries are in
 too: `inout` in front of a parameter name, `var` parameters, curried functions,
 constraints written inside the angle brackets, and the C-style `for` loop
 Swift 3 removed, written with its parentheses or without them.
 
-Measured against 725 Swift files from Rosetta Code, 96.97% parse with no error
-node. Most of what is left is a file that is C rather than Swift.
+Measured against 8620 files of Swift people ship, which is Apple's standard
+library, swift-package-manager, swift-syntax, swift-nio, swift-collections,
+swift-corelibs-foundation, swift-crypto, swift-argument-parser,
+swift-algorithms, swift-composable-architecture, Alamofire, Vapor, RxSwift,
+ReactiveSwift, lottie-ios, Kingfisher, Charts, realm-swift, Moya, SnapKit,
+SQLite.swift, SwiftyJSON and swift-log: 95.01% parse with no error node. The
+725 Swift files on Rosetta Code read 97.24%, and they are the softer of the two
+measurements, being task programs rather than packages.
+
+The compiler's own `test` and `validation-test` trees are left out of that
+corpus on purpose. They are inputs written to be rejected, and a parser is not
+judged on source the language refuses.
 
 ## What a tokenizer has to settle
 
-Almost all of Swift can be written down as a grammar. Five things cannot, and
+Almost all of Swift can be written down as a grammar. Eight things cannot, and
 they are the whole of `tokens.ts`.
 
 **Whitespace decides what an operator is.** Swift's operator set is open, so
@@ -67,7 +81,24 @@ The same rule separates `x!` from `!x`, and `a ?? b` from `x?.y`.
 argument list and `a < b` compares. Where a type is expected the parser has
 already ruled the comparison out. Where an expression is expected, the tokenizer
 reads ahead for the closing bracket and takes the call or member access that
-follows it as the proof.
+follows it as the proof, or the end of the line, which is what stands behind
+`typealias Result = Either<A, B>` and behind no chain of comparisons anybody
+writes.
+
+**A second trailing closure carries a name.** `f { } onCancel: { }` has been in
+the language since 5.3, and that name stands exactly where the next statement's
+first word would. Only the brace behind the colon tells them apart, so the
+tokenizer reads ahead for it, and asks the parser first: a label can stand only
+where a closure has just closed. Read as an ordinary label it would take every
+`var x: T {` in the language with it.
+
+**A function may be named by its argument labels.** `min(by: closer(lhs:rhs:))`
+hands over no arguments at all, and nothing tells that list from an ordinary one
+until the closing bracket, so the whole of it is one token.
+
+**A `#if` inside a switch holds whole cases.** The same directive holds
+statements everywhere else, both can stand at the end of a case body, and the
+directive says nothing about which. What settles it is the first word inside.
 
 **A brace is two different things.** `if x { }` is a condition and a body;
 `xs.map { }` is a call and a closure. Swift tells them apart by where the brace

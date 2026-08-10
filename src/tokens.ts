@@ -24,7 +24,13 @@ import {
   PostfixBang,
   AmpPrefix,
   TypeAnd,
+  ArgumentLabels,
+  CaseIf,
+  CaseElseif,
+  CaseElse,
+  CaseEndif,
   ClosureBrace,
+  ClosureLabel,
   BlockBrace,
   TypeArgsStart,
   TypeArgsEnd
@@ -39,7 +45,9 @@ const enum Ch {
   Bang = 33,
   Quote = 34,
   Hash = 35,
+  Dollar = 36,
   Amp = 38,
+  At = 64,
   ParenL = 40,
   ParenR = 41,
   Star = 42,
@@ -328,7 +336,16 @@ function genericAhead(input: InputStream) {
         let after = pos + 1
         while (input.peek(after) == Ch.Space || input.peek(after) == Ch.Tab) after++
         const next = input.peek(after)
-        return next == Ch.ParenL || next == Ch.Dot
+        // A line ends after the closing bracket where a type stands as a value:
+        // `typealias Result = Either<A, B>` has nothing behind it, and a chain
+        // of comparisons that ends in `>` is not something anybody writes.
+        return (
+          next == Ch.ParenL ||
+          next == Ch.Dot ||
+          next == Ch.Newline ||
+          next == Ch.Return ||
+          next == Ch.EOF
+        )
       }
     } else if (
       !(
@@ -493,7 +510,9 @@ function signatureAhead(input: InputStream) {
     if (notSignatureWords.has(word)) return false
     word = ""
 
-    if (ch == Ch.BracketL || ch == Ch.ParenL) depth++
+    if (ch == Ch.Equals && input.peek(pos + 1) != Ch.Equals) {
+      // A capture may rename what it captures: `{ [weak self, x = y] in }`.
+    } else if (ch == Ch.BracketL || ch == Ch.ParenL) depth++
     else if (ch == Ch.BracketR || ch == Ch.ParenR) depth--
     else if (ch == Ch.Dash && input.peek(pos + 1) == Ch.Greater) pos++
     else if (
@@ -507,6 +526,8 @@ function signatureAhead(input: InputStream) {
         ch == Ch.Question ||
         ch == Ch.Dot ||
         ch == Ch.Amp ||
+        ch == Ch.At ||
+        ch == Ch.Dollar ||
         ch == Ch.Less ||
         ch == Ch.Greater
       )
@@ -533,3 +554,160 @@ export const braces = new ExternalTokenizer((input: InputStream, stack: Stack) =
     input.acceptToken(ClosureBrace)
   }
 })
+
+/// Swift 5.3 lets a call carry more than one trailing closure, and every one
+/// after the first is written `name: { ... }`. That name looks exactly like
+/// the first word of the next statement, and nothing tells them apart until
+/// the brace arrives, so the label is read only when the colon and the brace
+/// are both ahead of it. The parser is asked first: a label can stand only
+/// where a closure has just closed.
+export const closureLabels = new ExternalTokenizer((input: InputStream, stack: Stack) => {
+  if (!stack.canShift(ClosureLabel)) return
+
+  const first = input.next
+  const startsWord =
+    first == Ch.Underscore ||
+    (first >= Ch.UpperA && first <= Ch.UpperZ) ||
+    (first >= Ch.LowerA && first <= Ch.LowerZ) ||
+    first > 127
+  if (!startsWord) return
+
+  let length = 1
+  for (;;) {
+    const ch = input.peek(length)
+    const isWordChar =
+      ch == Ch.Underscore ||
+      (ch >= Ch.Zero && ch <= Ch.Nine) ||
+      (ch >= Ch.UpperA && ch <= Ch.UpperZ) ||
+      (ch >= Ch.LowerA && ch <= Ch.LowerZ) ||
+      ch > 127
+    if (!isWordChar) break
+    length++
+  }
+
+  let after = skipSpace(input, length)
+  if (input.peek(after) != Ch.Colon) return
+  after = skipSpace(input, after + 1)
+  if (input.peek(after) != Ch.BraceL) return
+
+  input.acceptToken(ClosureLabel, length)
+})
+
+function skipSpace(input: InputStream, from: number) {
+  let pos = from
+  for (;;) {
+    const ch = input.peek(pos)
+    if (ch != Ch.Space && ch != Ch.Tab && ch != Ch.Newline && ch != Ch.Return) return pos
+    pos++
+  }
+}
+
+/// `closestToCenter(lhs:rhs:)` and `#selector(textStorage(_:didProcessEditing:))`
+/// name a function by its argument labels and hand over no arguments. Nothing
+/// tells that list from an ordinary one until the closing bracket, so the whole
+/// of it is read here and handed to the parser as a single token.
+export const argumentLabels = new ExternalTokenizer((input: InputStream, stack: Stack) => {
+  if (input.next != Ch.ParenL || !stack.canShift(ArgumentLabels)) return
+
+  let pos = 1
+  let labels = 0
+  for (;;) {
+    const start = pos
+    for (;;) {
+      const ch = input.peek(pos)
+      const isWordChar =
+        ch == Ch.Underscore ||
+        (ch >= Ch.Zero && ch <= Ch.Nine) ||
+        (ch >= Ch.UpperA && ch <= Ch.UpperZ) ||
+        (ch >= Ch.LowerA && ch <= Ch.LowerZ) ||
+        ch > 127
+      if (!isWordChar) break
+      pos++
+    }
+    if (pos == start) return
+    if (input.peek(pos) != Ch.Colon) return
+    pos++
+    labels++
+    if (input.peek(pos) == Ch.ParenR) break
+  }
+  if (!labels) return
+
+  input.acceptToken(ArgumentLabels, pos + 1)
+})
+
+/// A `#if` inside a switch holds whole cases, and everywhere else the same
+/// directive holds statements. Both can stand at the end of a case body, so
+/// the directive alone settles nothing: what settles it is the first word
+/// inside, which is `case` or `default` when the cases are what is being
+/// compiled out.
+export const caseDirectives = new ExternalTokenizer((input: InputStream, stack: Stack) => {
+  if (input.next != Ch.Hash) return
+
+  let length = 1
+  let word = ""
+  for (;;) {
+    const ch = input.peek(length)
+    if (!((ch >= Ch.LowerA && ch <= Ch.LowerZ) || (ch >= Ch.UpperA && ch <= Ch.UpperZ))) break
+    word += String.fromCharCode(ch)
+    length++
+  }
+
+  if (word == "if") {
+    if (stack.canShift(CaseIf) && casesAhead(input, length)) input.acceptToken(CaseIf, length)
+    return
+  }
+
+  const token =
+    word == "elseif" ? CaseElseif : word == "else" ? CaseElse : word == "endif" ? CaseEndif : 0
+  if (token && stack.canShift(token)) input.acceptToken(token, length)
+})
+
+// The condition runs to the end of the line, so what the directive holds
+// begins on the next one. Blank lines and comments stand in front of it as
+// often as not.
+function casesAhead(input: InputStream, from: number) {
+  let pos = from
+  for (;;) {
+    const ch = input.peek(pos)
+    if (ch == Ch.EOF) return false
+    if (ch == Ch.Newline) break
+    pos++
+  }
+
+  for (let line = 0; line < 20; line++) {
+    pos++
+    while (input.peek(pos) == Ch.Space || input.peek(pos) == Ch.Tab) pos++
+
+    let word = ""
+    for (;;) {
+      const ch = input.peek(pos + word.length)
+      if (!((ch >= Ch.LowerA && ch <= Ch.LowerZ) || (ch >= Ch.UpperA && ch <= Ch.UpperZ))) break
+      word += String.fromCharCode(ch)
+    }
+    if (word == "case" || word == "default") return true
+    if (word || input.peek(pos) != Ch.Newline) {
+      // `@unknown default` is the one attribute a case carries, and a comment
+      // or a blank line is worth stepping over to reach the word behind it.
+      const isSkippable =
+        input.peek(pos) == Ch.At ||
+        input.peek(pos) == Ch.Newline ||
+        (input.peek(pos) == Ch.Slash && input.peek(pos + 1) == Ch.Slash)
+      if (!isSkippable) return false
+      if (input.peek(pos) == Ch.At) {
+        let after = pos + 1
+        let attribute = ""
+        for (;;) {
+          const ch = input.peek(after + attribute.length)
+          if (!((ch >= Ch.LowerA && ch <= Ch.LowerZ) || (ch >= Ch.UpperA && ch <= Ch.UpperZ))) break
+          attribute += String.fromCharCode(ch)
+        }
+        return attribute == "unknown"
+      }
+    }
+    while (input.peek(pos) != Ch.Newline) {
+      if (input.peek(pos) == Ch.EOF) return false
+      pos++
+    }
+  }
+  return false
+}

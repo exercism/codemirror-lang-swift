@@ -80,3 +80,23 @@ let digits = #"\d+"#
 ==>
 
 SourceFile(VariableDeclaration(let,Binding(VariableDefinition(Identifier),AssignOp,ExtendedString)))
+
+# A call carries more than one trailing closure, and every one after the first is named
+
+let r = f {
+  work()
+} onCancel: {
+  cancel()
+}
+
+==>
+
+SourceFile(VariableDeclaration(let,Binding(VariableDefinition(Identifier),AssignOp,TrailingClosureExpression(Identifier,TrailingClosure(ClosureExpression("{",ExpressionStatement(CallExpression(Identifier,Arguments("(",")"))),"}")),LabeledClosure(ClosureLabel,":",ClosureExpression("{",ExpressionStatement(CallExpression(Identifier,Arguments("(",")"))),"}"))))))
+
+# A function is named by its argument labels and passed nothing
+
+let m = xs.min(by: closer(lhs:rhs:))
+
+==>
+
+SourceFile(VariableDeclaration(let,Binding(VariableDefinition(Identifier),AssignOp,CallExpression(MemberExpression(Identifier,".",PropertyName(Identifier)),Arguments("(",ArgumentLabel(Identifier),":",CallExpression(Identifier,ArgumentLabels),")")))))

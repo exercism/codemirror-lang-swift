@@ -78,3 +78,27 @@ for (var j = 0; ; j += 2) {
 ==>
 
 SourceFile(ForStatement(for,VariableDeclaration(var,Binding(VariableDefinition(Identifier),AssignOp,Number)),";",BinaryExpression(Identifier,InfixOp,Number),";",PostfixExpression(Identifier,PostfixOp),Block(BlockBrace,ExpressionStatement(CallExpression(Identifier,Arguments("(",Identifier,")"))),"}")),ForStatement(for,"(",VariableDeclaration(var,Binding(VariableDefinition(Identifier),AssignOp,Number)),";",";",BinaryExpression(Identifier,InfixOp,Number),")",Block(BlockBrace,BreakStatement(break),"}")))
+
+# A condition matches a pattern
+
+if case .a(let n) = value {
+  print(n)
+}
+
+==>
+
+SourceFile(IfStatement(if,case,BinaryExpression(CallExpression(ImplicitMember(".",PropertyName(Identifier)),Arguments("(",BindingPattern(let,Identifier),")")),AssignOp,Identifier),Block(BlockBrace,ExpressionStatement(CallExpression(Identifier,Arguments("(",Identifier,")"))),"}")))
+
+# A case may be compiled out, and the last of them may be unknown
+
+switch m {
+case .a: break
+#if os(macOS)
+case .b: break
+#endif
+@unknown default: break
+}
+
+==>
+
+SourceFile(SwitchStatement(switch,Identifier,BlockBrace,SwitchCase(case,ImplicitMember(".",PropertyName(Identifier)),":",BreakStatement(break)),CaseCompilerControl(CaseIf,CompilerCondition,SwitchCase(case,ImplicitMember(".",PropertyName(Identifier)),":",BreakStatement(break)),CaseEndif),SwitchCase(UnknownAttribute,default,":",BreakStatement(break)),"}"))

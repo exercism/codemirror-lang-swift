@@ -77,3 +77,19 @@ func <=> (lhs: Int, rhs: Int) -> Bool {
 ==>
 
 SourceFile(ExpressionStatement(Identifier),OperatorDeclaration(operator,InfixOp,":",Identifier),FunctionDeclaration(func,FunctionName(InfixOp),ParameterClause("(",Parameter(ParameterName(Identifier),":",TypeName(TypeIdentifier(Identifier))),",",Parameter(ParameterName(Identifier),":",TypeName(TypeIdentifier(Identifier))),")"),Arrow,TypeName(TypeIdentifier(Identifier)),Block(BlockBrace,ExpressionStatement(BinaryExpression(Identifier,InfixOp,Identifier)),"}")))
+
+# A function names the one error it throws
+
+func f() throws(ParseError) -> Int { 0 }
+
+==>
+
+SourceFile(FunctionDeclaration(func,FunctionName(Identifier),ParameterClause("(",")"),throws,"(",TypeName(TypeIdentifier(Identifier)),")",Arrow,TypeName(TypeIdentifier(Identifier)),Block(BlockBrace,ExpressionStatement(Number),"}")))
+
+# A conformance carries an attribute and a requirement suppresses one
+
+extension Buffer: @unchecked Sendable where Element: ~Copyable { }
+
+==>
+
+SourceFile(ExtensionDeclaration(extension,TypeName(TypeIdentifier(Identifier)),TypeInheritance(":",TypeAttribute("@",Identifier),TypeName(TypeIdentifier(Identifier))),WhereClause(where,TypeName(TypeIdentifier(Identifier)),":",SuppressedType(PrefixOp,TypeName(TypeIdentifier(Identifier)))),MemberBlock(BlockBrace,"}")))
