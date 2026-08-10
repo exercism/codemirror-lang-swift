@@ -106,9 +106,27 @@ WhileStatement { kw<"while"> conditions ~trailing !block Block }
 RepeatStatement { kw<"repeat"> Block kw<"while"> expression }
 
 ForStatement {
-  kw<"for"> kw<"case">? patternExpression TypeAnnotation? kw<"in"> expression
-  (kw<"where"> expression)? ~trailing !block Block
+  kw<"for"> ~forHead kw<"case">? patternExpression TypeAnnotation? kw<"in"> expression
+    (kw<"where"> expression)? ~trailing !block Block |
+  kw<"for"> ~forHead forClauses ~trailing !block Block
 }
+
+// Swift 3 removed the C-style `for`, and the decade of published Swift written
+// before that still carries it. Its parentheses were optional from the start,
+// so both spellings are read, and each of the three clauses may be empty.
+forClauses {
+  "(" ~forParen forSteps ")" | forSteps
+}
+
+forSteps { forInit? ";" expression? ";" forUpdate? }
+
+// A comma in the initialiser belongs to the declaration that holds it. Read as
+// a list of expressions as well it would be the argument list of the tuple the
+// parentheses could equally open, and there is nothing in `for (a, b` to
+// choose between them.
+forInit { VariableDeclaration | expression }
+
+forUpdate { expression ("," expression)* }
 
 SwitchStatement { kw<"switch"> expression ~trailing BlockBrace SwitchCase* "}" }
 
@@ -465,7 +483,7 @@ DictionaryExpression { "[" (":" | dictEntry ("," dictEntry)* ","?) "]" }
 
 dictEntry { expression ":" expression }
 
-TupleExpression { "(" (argument ("," argument)*)? ")" }
+TupleExpression { "(" ~forParen (argument ("," argument)*)? ")" }
 
 argument { (ArgumentLabel ":")? (patternExpression | OperatorReference) | ArgumentLabel ":" }
 

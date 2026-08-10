@@ -1,3 +1,16 @@
+## 0.2.0 (2026-08-10)
+
+The C-style `for` loop, which Swift carried until 3.0 removed it and which a
+decade of published Swift is still written with. All three clauses may be
+empty, and the parentheses around them are optional, as they were in the
+language. A comma in the initialiser belongs to the declaration holding it:
+read as a list of expressions as well, `for (a, b` would be the argument list
+of the tuple those parentheses could equally open, and nothing in the text
+chooses between the two.
+
+That is 94.34% of the 725 Rosetta Code files parsing with no error node to
+96.97%. What is left is mostly C filed under Swift.
+
 ## 0.1.2 (2026-08-06)
 
 The repository link, which npm renders as a link and a browser cannot follow

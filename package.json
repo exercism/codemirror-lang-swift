@@ -1,6 +1,6 @@
 {
   "name": "@codincod/codemirror-lang-swift",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Swift language support for the CodeMirror code editor",
   "keywords": [
     "editor",

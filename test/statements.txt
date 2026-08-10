@@ -64,3 +64,17 @@ let platform = "other"
 ==>
 
 SourceFile(CompilerControl("#if",CompilerCondition,VariableDeclaration(let,Binding(VariableDefinition(Identifier),AssignOp,String(StringStart,StringContent,StringEnd))),"#else",VariableDeclaration(let,Binding(VariableDefinition(Identifier),AssignOp,String(StringStart,StringContent,StringEnd))),"#endif"))
+
+# The C-style loop Swift 3 removed keeps its three clauses, with or without parentheses
+
+for var i = 0; i < 10; i++ {
+  print(i)
+}
+
+for (var j = 0; ; j += 2) {
+  break
+}
+
+==>
+
+SourceFile(ForStatement(for,VariableDeclaration(var,Binding(VariableDefinition(Identifier),AssignOp,Number)),";",BinaryExpression(Identifier,InfixOp,Number),";",PostfixExpression(Identifier,PostfixOp),Block(BlockBrace,ExpressionStatement(CallExpression(Identifier,Arguments("(",Identifier,")"))),"}")),ForStatement(for,"(",VariableDeclaration(var,Binding(VariableDefinition(Identifier),AssignOp,Number)),";",";",BinaryExpression(Identifier,InfixOp,Number),")",Block(BlockBrace,BreakStatement(break),"}")))

@@ -46,11 +46,11 @@ macros, parameter packs, pattern matching, generics with where clauses, key
 paths, multi-line and raw strings, operator and precedence group declarations.
 The Swift 1 and 2 spellings a decade of published code still carries are in
 too: `inout` in front of a parameter name, `var` parameters, curried functions,
-and constraints written inside the angle brackets.
+constraints written inside the angle brackets, and the C-style `for` loop
+Swift 3 removed, written with its parentheses or without them.
 
-Measured against 725 Swift files from Rosetta Code, 94.34% parse with no error
-node. Most of the rest is the C-style `for` loop that Swift 3 removed, and a
-handful of files that are C rather than Swift.
+Measured against 725 Swift files from Rosetta Code, 96.97% parse with no error
+node. Most of what is left is a file that is C rather than Swift.
 
 ## What a tokenizer has to settle
 
