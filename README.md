@@ -18,11 +18,35 @@ platform, where it colours the editor people solve puzzles in.
 This code is released under an
 [MIT license](https://codeberg.org/reeven/codemirror-lang-swift/src/branch/master/LICENSE).
 
+## Exercism's fork
+
+This is Exercism's fork of `@codincod/codemirror-lang-swift`, published as
+`@exercism/codemirror-lang-swift`. Our changes live on the `exercism` branch,
+and `master` follows [the original](https://codeberg.org/reeven/codemirror-lang-swift)
+by CodinCod. The grammar is unchanged.
+
+The fork adds completion to `swift()`:
+
+- keywords, and the standard library types and functions that Swift solutions
+  use most often
+- snippets for functions, `if`, `if let`, `guard`, loops, `switch`, `do` and
+  `catch`, and type definitions
+- the names declared in the file: functions, types, enum cases, generic
+  parameters, properties, locals, parameters, closure parameters, and the
+  names bound by `for`, `if let`, `guard let` and `case let`, plus `error` in
+  a `catch` and `newValue` and `oldValue` in accessors
+
+A name is offered only where it is in scope. Inside a function body, a local
+is offered after its declaration. Members and top-level names are offered
+anywhere, because Swift lets code use them before they are declared.
+Completion stays quiet inside strings and comments, and where a new name is
+being written. Code inside `\( )` in a string still gets names.
+
 ## Usage
 
 ```javascript
 import {EditorView, basicSetup} from "codemirror"
-import {swift} from "@codincod/codemirror-lang-swift"
+import {swift} from "@exercism/codemirror-lang-swift"
 
 const view = new EditorView({
   parent: document.body,

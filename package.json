@@ -1,7 +1,7 @@
 {
-  "name": "@codincod/codemirror-lang-swift",
+  "name": "@exercism/codemirror-lang-swift",
   "version": "0.3.0",
-  "description": "Swift language support for the CodeMirror code editor",
+  "description": "Swift language support for the CodeMirror code editor, with completion, for Exercism",
   "keywords": [
     "editor",
     "code",
