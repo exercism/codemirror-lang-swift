@@ -1,0 +1,49 @@
+# A function with a default parameter value and an interpolated string (two-fer)
+
+func twoFer(name: String = "you") -> String {
+  return "One for \(name), one for me."
+}
+
+==>
+
+SourceFile(FunctionDeclaration(func,FunctionName(Identifier),ParameterClause("(",Parameter(ParameterName(Identifier),":",TypeName(TypeIdentifier(Identifier)),AssignOp,String(StringStart,StringContent,StringEnd)),")"),Arrow,TypeName(TypeIdentifier(Identifier)),Block(BlockBrace,ReturnStatement(return,String(StringStart,StringContent,Interpolation(InterpolationStart,Identifier,")"),StringContent,StringEnd)),"}")))
+
+# A switch over a tuple with wildcard patterns (raindrops)
+
+func raindrops(_ number: Int) -> String {
+  let result = (number % 3, number % 5, number % 7)
+  switch result {
+  case (0, 0, 0): return "PlingPlangPlong"
+  case (_, 0, 0): return "PlangPlong"
+  case (0, _, 0): return "PlingPlong"
+  case (0, 0, _): return "PlingPlang"
+  case (_, _, 0): return "Plong"
+  case (_, 0, _): return "Plang"
+  case (0, _, _): return "Pling"
+  default: return "\(number)"
+  }
+}
+
+==>
+
+SourceFile(FunctionDeclaration(func,FunctionName(Identifier),ParameterClause("(",Parameter(Wildcard(Wildcard),ParameterName(Identifier),":",TypeName(TypeIdentifier(Identifier))),")"),Arrow,TypeName(TypeIdentifier(Identifier)),Block(BlockBrace,VariableDeclaration(let,Binding(VariableDefinition(Identifier),AssignOp,TupleExpression("(",BinaryExpression(Identifier,InfixOp,Number),",",BinaryExpression(Identifier,InfixOp,Number),",",BinaryExpression(Identifier,InfixOp,Number),")"))),SwitchStatement(switch,Identifier,BlockBrace,SwitchCase(case,TupleExpression("(",Number,",",Number,",",Number,")"),":",ReturnStatement(return,String(StringStart,StringContent,StringEnd))),SwitchCase(case,TupleExpression("(",Wildcard(Wildcard),",",Number,",",Number,")"),":",ReturnStatement(return,String(StringStart,StringContent,StringEnd))),SwitchCase(case,TupleExpression("(",Number,",",Wildcard(Wildcard),",",Number,")"),":",ReturnStatement(return,String(StringStart,StringContent,StringEnd))),SwitchCase(case,TupleExpression("(",Number,",",Number,",",Wildcard(Wildcard),")"),":",ReturnStatement(return,String(StringStart,StringContent,StringEnd))),SwitchCase(case,TupleExpression("(",Wildcard(Wildcard),",",Wildcard(Wildcard),",",Number,")"),":",ReturnStatement(return,String(StringStart,StringContent,StringEnd))),SwitchCase(case,TupleExpression("(",Wildcard(Wildcard),",",Number,",",Wildcard(Wildcard),")"),":",ReturnStatement(return,String(StringStart,StringContent,StringEnd))),SwitchCase(case,TupleExpression("(",Number,",",Wildcard(Wildcard),",",Wildcard(Wildcard),")"),":",ReturnStatement(return,String(StringStart,StringContent,StringEnd))),SwitchCase(default,":",ReturnStatement(return,String(StringStart,Interpolation(InterpolationStart,Identifier,")"),StringEnd))),"}"),"}")))
+
+# An enum, a struct with a throwing static method and a guard (hamming)
+
+enum HammingError: Error {
+  case differentLength
+}
+
+struct Hamming {
+  static func compute(_ dnaSequence: String, against: String) throws -> Int? {
+    guard dnaSequence.count == against.count else {
+      throw HammingError.differentLength
+    }
+    let distance: Int = zip(dnaSequence, against).filter({ $0 != $1 }).count
+    return distance
+  }
+}
+
+==>
+
+SourceFile(EnumDeclaration(enum,TypeDefinition(Identifier),TypeInheritance(":",TypeName(TypeIdentifier(Identifier))),MemberBlock(BlockBrace,EnumCaseDeclaration(case,EnumCase(Identifier)),"}")),StructDeclaration(struct,TypeDefinition(Identifier),MemberBlock(BlockBrace,FunctionDeclaration(Modifier(static),func,FunctionName(Identifier),ParameterClause("(",Parameter(Wildcard(Wildcard),ParameterName(Identifier),":",TypeName(TypeIdentifier(Identifier))),",",Parameter(ParameterName(Identifier),":",TypeName(TypeIdentifier(Identifier))),")"),throws,Arrow,OptionalType(TypeName(TypeIdentifier(Identifier)),PostfixQuestion),Block(BlockBrace,GuardStatement(guard,BinaryExpression(MemberExpression(Identifier,".",PropertyName(Identifier)),InfixOp,MemberExpression(Identifier,".",PropertyName(Identifier))),else,Block(BlockBrace,ThrowStatement(throw,MemberExpression(Identifier,".",PropertyName(Identifier))),"}")),VariableDeclaration(let,Binding(VariableDefinition(Identifier),TypeAnnotation(":",TypeName(TypeIdentifier(Identifier))),AssignOp,MemberExpression(CallExpression(MemberExpression(CallExpression(Identifier,Arguments("(",Identifier,",",Identifier,")")),".",PropertyName(Identifier)),Arguments("(",ClosureExpression("{",ExpressionStatement(BinaryExpression(ImplicitParameter,InfixOp,ImplicitParameter)),"}"),")")),".",PropertyName(Identifier)))),ReturnStatement(return,Identifier),"}")),"}")))
