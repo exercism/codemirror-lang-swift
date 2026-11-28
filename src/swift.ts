@@ -9,7 +9,7 @@ import {
   TreeIndentContext
 } from "@codemirror/language"
 import {styleTags, tags as t} from "@lezer/highlight"
-import {completeFromList, CompletionSource} from "@codemirror/autocomplete"
+import {swiftCompletion, localCompletionSource, snippets} from "./complete"
 
 // Swift puts a switch's cases at the indentation of the switch itself and
 // indents only what follows the colon, which is the one place a brace does not
@@ -114,41 +114,13 @@ export const swiftLanguage = LRLanguage.define({
   }
 })
 
-const keywords = (
-  "associatedtype class deinit enum extension fileprivate func import init inout internal " +
-  "let open operator private precedencegroup protocol public rethrows static struct subscript " +
-  "typealias var actor macro break case continue default defer do else fallthrough for guard " +
-  "if in repeat return switch where while as catch is nil super self Self throw throws try " +
-  "true false async await some any weak unowned lazy final override mutating convenience " +
-  "required indirect dynamic get set willSet didSet"
-)
-  .split(" ")
-  .map(label => ({label, type: "keyword"}))
-
-// The types and functions somebody reaches for without looking them up, which
-// is the half of the standard library worth proposing.
-const types = [
-  "Int", "Int8", "Int16", "Int32", "Int64", "UInt", "UInt8", "UInt16", "UInt32", "UInt64",
-  "Double", "Float", "Bool", "String", "Character", "Substring", "Array", "Dictionary", "Set",
-  "Optional", "Result", "Range", "ClosedRange", "Sequence", "Collection", "Iterator",
-  "Equatable", "Comparable", "Hashable", "Codable", "Encodable", "Decodable", "Error",
-  "CustomStringConvertible", "AnyObject", "Void", "Never", "Task", "Actor", "Sendable"
-].map(label => ({label, type: "type"}))
-
-const functions = [
-  "print", "abs", "min", "max", "zip", "stride", "map", "filter", "reduce", "sorted",
-  "compactMap", "flatMap", "forEach", "assert", "precondition", "fatalError", "swap",
-  "type", "readLine", "dump", "withUnsafePointer", "sequence", "repeatElement"
-].map(label => ({label, type: "function"}))
-
-/// Autocompletion for Swift's keywords and the parts of the standard library
-/// that are used often enough to be worth proposing.
-export const swiftCompletion: CompletionSource = completeFromList([...keywords, ...types, ...functions])
-
-/// Swift language support, with completion for keywords and the standard
-/// library.
+/// Swift language support, with completion for keywords, snippets, the
+/// standard library and the names declared in the file.
 export function swift() {
-  return new LanguageSupport(swiftLanguage, [swiftLanguage.data.of({autocomplete: swiftCompletion})])
+  return new LanguageSupport(swiftLanguage, [
+    swiftLanguage.data.of({autocomplete: swiftCompletion}),
+    swiftLanguage.data.of({autocomplete: localCompletionSource})
+  ])
 }
 
-export {parser}
+export {parser, swiftCompletion, localCompletionSource, snippets}
