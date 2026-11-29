@@ -1,6 +1,6 @@
 {
   "name": "@exercism/codemirror-lang-swift",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Swift language support for the CodeMirror code editor, with completion, for Exercism",
   "keywords": [
     "editor",
@@ -45,7 +45,7 @@
   "homepage": "https://github.com/exercism/codemirror-lang-swift",
   "repository": {
     "type": "git",
-    "url": "https://github.com/exercism/codemirror-lang-swift"
+    "url": "git+https://github.com/exercism/codemirror-lang-swift.git"
   },
   "bugs": {
     "url": "https://github.com/exercism/codemirror-lang-swift/issues"
