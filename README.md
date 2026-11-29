@@ -1,10 +1,11 @@
 # @exercism/codemirror-lang-swift [![NPM version](https://img.shields.io/npm/v/@exercism/codemirror-lang-swift.svg)](https://www.npmjs.org/package/@exercism/codemirror-lang-swift)
 
-[ [**CHANGELOG**](https://codeberg.org/reeven/codemirror-lang-swift/src/branch/master/CHANGELOG.md) ]
+[ [**CHANGELOG**](CHANGELOG.md) ]
 
 This package implements Swift language support for the
 [CodeMirror](https://codemirror.net/) code editor, using a
 [Lezer](https://lezer.codemirror.net/) grammar written for this package.
+Exercism uses it in the Swift editor on [exercism.org](https://exercism.org).
 
 CodeMirror 6 has never shipped Swift. What it offers is the stream mode ported
 from CodeMirror 5, which colours a list of keywords and leaves no tree behind,
@@ -12,35 +13,7 @@ so nothing above it can fold a function, indent a switch or ask what the word
 under the cursor is. No Lezer grammar for Swift existed anywhere before this
 one.
 
-Written in part for [CodinCod](https://codincod.com/), a competitive coding
-platform, where it colours the editor people solve puzzles in.
-
-This code is released under an
-[MIT license](https://codeberg.org/reeven/codemirror-lang-swift/src/branch/master/LICENSE).
-
-## Exercism's fork
-
-This is Exercism's fork of `@codincod/codemirror-lang-swift`, published as
-`@exercism/codemirror-lang-swift`. Our changes are on the `main` branch.
-The original is [@codincod/codemirror-lang-swift](https://codeberg.org/reeven/codemirror-lang-swift)
-by CodinCod. The grammar is unchanged.
-
-The fork adds completion to `swift()`:
-
-- keywords, and the standard library types and functions that Swift solutions
-  use most often
-- snippets for functions, `if`, `if let`, `guard`, loops, `switch`, `do` and
-  `catch`, and type definitions
-- the names declared in the file: functions, types, enum cases, generic
-  parameters, properties, locals, parameters, closure parameters, and the
-  names bound by `for`, `if let`, `guard let` and `case let`, plus `error` in
-  a `catch` and `newValue` and `oldValue` in accessors
-
-Each name is offered inside its scope. Inside a function body, a local
-is offered after its declaration. Members and top-level names are offered
-anywhere, because Swift lets code use them before they are declared.
-Completion stays quiet inside strings and comments, and where a new name is
-being written. Code inside `\( )` in a string still gets names.
+This code is released under an [MIT license](LICENSE).
 
 ## Install
 
@@ -67,6 +40,25 @@ const view = new EditorView({
   extensions: [basicSetup, swift()]
 })
 ```
+
+## Completion
+
+`swift()` includes completion for:
+
+- keywords, and the standard library types and functions that Swift solutions
+  use most often
+- snippets for functions, `if`, `if let`, `guard`, loops, `switch`, `do` and
+  `catch`, and type definitions
+- the names declared in the file: functions, types, enum cases, generic
+  parameters, properties, locals, parameters, closure parameters, and the
+  names bound by `for`, `if let`, `guard let` and `case let`, plus `error` in
+  a `catch` and `newValue` and `oldValue` in accessors
+
+Each name is offered inside its scope. Inside a function body, a local
+is offered after its declaration. Members and top-level names are offered
+anywhere, because Swift lets code use them before they are declared.
+Completion stays quiet inside strings and comments, and where a new name is
+being written. Code inside `\( )` in a string still gets names.
 
 ## Coverage
 
@@ -170,3 +162,8 @@ npm install   # installs the dependencies and builds dist/
 npm run build # regenerates the parser and rebuilds dist/
 npm test      # builds, then runs the tests
 ```
+
+## Contributing
+
+Please read about how to [contribute to Exercism](https://exercism.org/docs/building).
+Be sure to read the Exercism [Code of Conduct](https://exercism.org/docs/using/legal/code-of-conduct).
