@@ -21,8 +21,8 @@ This code is released under an
 ## Exercism's fork
 
 This is Exercism's fork of `@codincod/codemirror-lang-swift`, published as
-`@exercism/codemirror-lang-swift`. Our changes live on the `exercism` branch,
-and `master` follows [the original](https://codeberg.org/reeven/codemirror-lang-swift)
+`@exercism/codemirror-lang-swift`. Our changes are on the `main` branch.
+The original is [@codincod/codemirror-lang-swift](https://codeberg.org/reeven/codemirror-lang-swift)
 by CodinCod. The grammar is unchanged.
 
 The fork adds completion to `swift()`:
@@ -36,7 +36,7 @@ The fork adds completion to `swift()`:
   names bound by `for`, `if let`, `guard let` and `case let`, plus `error` in
   a `catch` and `newValue` and `oldValue` in accessors
 
-A name is offered only where it is in scope. Inside a function body, a local
+Each name is offered inside its scope. Inside a function body, a local
 is offered after its declaration. Members and top-level names are offered
 anywhere, because Swift lets code use them before they are declared.
 Completion stays quiet inside strings and comments, and where a new name is
@@ -82,9 +82,9 @@ library, swift-package-manager, swift-syntax, swift-nio, swift-collections,
 swift-corelibs-foundation, swift-crypto, swift-argument-parser,
 swift-algorithms, swift-composable-architecture, Alamofire, Vapor, RxSwift,
 ReactiveSwift, lottie-ios, Kingfisher, Charts, realm-swift, Moya, SnapKit,
-SQLite.swift, SwiftyJSON and swift-log: 95.01% parse with no error node. The
-725 Swift files on Rosetta Code read 97.24%, and they are the softer of the two
-measurements, being task programs rather than packages.
+SQLite.swift, SwiftyJSON and swift-log: 95.01% parse with no error node. A
+set of 725 small task programs reads 97.24%, which is the softer of the two
+measurements, since they are short programs and not whole packages.
 
 The compiler's own `test` and `validation-test` trees are left out of that
 corpus on purpose. They are inputs written to be rejected, and a parser is not

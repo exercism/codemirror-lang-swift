@@ -2,12 +2,12 @@
 
 ### The language people ship
 
-0.1.x was measured on 725 Rosetta Code files, which are small task programs and
+0.1.x was measured on 725 small task-program files, which are small task programs and
 say almost nothing about the Swift in a package. Measured instead on 8620 files
 of Apple's standard library, swift-package-manager, swift-syntax, swift-nio,
 swift-collections, swift-corelibs-foundation, Alamofire, Vapor, RxSwift,
 lottie-ios, Kingfisher, Charts, realm-swift and nine more, 68.84% parsed with
-no error node. That is now 95.01%, and the Rosetta figure went 94.34% to
+no error node. That is now 95.01%, and the task-program figure went 94.34% to
 97.24% with it.
 
 What was missing was ordinary and nearly all of it recent:
@@ -75,5 +75,5 @@ CodeMirror 6 has never shipped Swift, and no Lezer grammar for it existed
 anywhere, so there was nothing to be compatible with. The CodeMirror 5 stream
 mode that gets used in its place colours keywords and builds no tree.
 
-The grammar was developed against 724 Swift files from Rosetta Code, of which
+The grammar was developed against 724 small Swift task-program files, of which
 94.34% parse with no error node.
