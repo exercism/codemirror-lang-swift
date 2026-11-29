@@ -1,4 +1,4 @@
-# @codincod/codemirror-lang-swift [![NPM version](https://img.shields.io/npm/v/@codincod/codemirror-lang-swift.svg)](https://www.npmjs.org/package/@codincod/codemirror-lang-swift)
+# @exercism/codemirror-lang-swift [![NPM version](https://img.shields.io/npm/v/@exercism/codemirror-lang-swift.svg)](https://www.npmjs.org/package/@exercism/codemirror-lang-swift)
 
 [ [**CHANGELOG**](https://codeberg.org/reeven/codemirror-lang-swift/src/branch/master/CHANGELOG.md) ]
 
@@ -41,6 +41,12 @@ is offered after its declaration. Members and top-level names are offered
 anywhere, because Swift lets code use them before they are declared.
 Completion stays quiet inside strings and comments, and where a new name is
 being written. Code inside `\( )` in a string still gets names.
+
+## Install
+
+```bash
+npm install @exercism/codemirror-lang-swift
+```
 
 ## Usage
 
@@ -156,3 +162,11 @@ was written.
 Raw strings (`#"..."#`) are one token rather than a parsed string, because the
 delimiter's pound count would have to be carried from the opening token to the
 closing one. Nothing interpolates inside them anyway.
+
+## Building and testing
+
+```bash
+npm install   # installs the dependencies and builds dist/
+npm run build # regenerates the parser and rebuilds dist/
+npm test      # builds, then runs the tests
+```
