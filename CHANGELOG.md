@@ -1,3 +1,9 @@
+## 1.0.0
+
+This is Exercism's first release of the package, published as
+`@exercism/codemirror-lang-swift`. It adds completion of keywords, common
+standard library names, snippets and the names declared in the file.
+
 ## 0.2.0 (2026-08-10)
 
 ### The language people ship
