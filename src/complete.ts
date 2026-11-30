@@ -3,13 +3,13 @@ import {
   CompletionContext,
   CompletionResult,
   CompletionSource,
-  completeFromList,
   ifNotIn,
   snippetCompletion as snip
 } from "@codemirror/autocomplete"
 import {syntaxTree} from "@codemirror/language"
 import type {Text} from "@codemirror/state"
 import {SyntaxNode, NodeWeakMap, IterMode} from "@lezer/common"
+import {completeWords} from "./complete-words"
 
 const keywords = (
   "associatedtype class deinit enum extension fileprivate func import init inout internal " +
@@ -78,7 +78,7 @@ const dontCompleteInner = new Set([
 /// Keywords, snippets, and the standard library names in the lists above.
 export const swiftCompletion: CompletionSource = ifNotIn(
   dontComplete,
-  completeFromList([...snippets, ...keywords, ...types, ...functions])
+  completeWords([...snippets, ...keywords, ...types, ...functions])
 )
 
 interface Def { label: string, type: string, from: number }
